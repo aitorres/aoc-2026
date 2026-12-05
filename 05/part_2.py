@@ -3,7 +3,7 @@ from math import floor
 from itertools import product
 from typing import Tuple
 
-Operation = tuple[str, int] | tuple[str, str] | tuple[str, str, str]
+Operation = tuple[str, int | str] | tuple[str, str, str]
 
 def parse(button: str) -> Operation:
     if button.startswith("[*"):
@@ -51,27 +51,23 @@ def solve(filepath: Path) -> int:
     with open(filepath, "r") as fh:
         line = fh.readline().strip()
 
-    buttons = line.split(" ")
+    buttons = [parse(button) for button in line.split()]
 
-    results = set()
-    last_len_results = 0
-    presses = 1
+    results = {0}
 
+    presses = 0
     while True:
-        button_combinations = [buttons] * presses
+        next_results = {
+            apply(button, current)
+            for current in results
+            for button in buttons
+        }
 
-        for possible_buttons in product(*button_combinations):
-            r = 0
-            for b in possible_buttons:
-                r = apply(parse(b), r)
-            results.add(r)
-
-        print(f"After {presses} presses, I have {len(results)} results")
-        if last_len_results == len(results):
+        if next_results == results:
             break
 
-        last_len_results = len(results)
-        presses += 1
+        results = next_results
+        print(f"After {presses} presses, I have {len(results)} results")
 
     return sum(results)
 
