@@ -1,49 +1,51 @@
 from pathlib import Path
 from math import floor
 from itertools import product
+from typing import Tuple
 
-def apply(button: str, current: int) -> int:
+Operation = tuple[str, int] | tuple[str, str] | tuple[str, str, str]
+
+def parse(button: str) -> Operation:
     if button.startswith("[*"):
-        multiplier = int(button.replace("[*", "").replace("]", ""))
-        maybe_result = current * multiplier
-        if maybe_result > 9999:
-            return current
-        return maybe_result
+        return ("mul", int(button[2:-1]))
 
     if button.startswith("[/"):
-        multiplier = int(button.replace("[/", "").replace("]", ""))
-        maybe_result = floor(current / multiplier)
-        if maybe_result > 9999:
-            return current
-        return maybe_result
-
-    if "->" in button:
-        a_str, b_str = button.replace("[", "").replace("]", "").split("->")
-        maybe_result = int(str(current).replace(a_str, b_str))
-        if maybe_result > 9999:
-            return current
-        return maybe_result
+        return ("div", int(button[2:-1]))
 
     if button == "[oct]":
-        maybe_result = int(oct(current).replace("0o", ""))
-        if maybe_result > 9999:
-            return current
-        return maybe_result
+        return ("oct", 0)
 
     if button == "[bksp]":
-        if 0 <= current < 10:
-            return 0
+        return ("bksp", 0)
 
-        maybe_result = int(str(current)[0:-1])
-        if maybe_result  > 9999:
-            return current
-        return maybe_result
+    if "->" in button:
+        a, b = button[1:-1].split("->")
+        return ("replace", a, b)
 
-    maybe_result = int(str(current) + button.replace("[", "").replace("]", ""))
-    if maybe_result  > 9999:
-        return current
-    return maybe_result
+    return ("append", button[1:-1])
 
+def apply(operation: Operation, current: int) -> int:
+    op = operation[0]
+
+    if op == "mul":
+        assert isinstance(operation[1], int)
+        result = current * operation[1]
+    elif op == "div":
+        assert isinstance(operation[1], int)
+        result = current // operation[1]
+    elif op == "oct":
+        result = int(oct(current)[2:])
+    elif op == "replace":
+        assert len(operation) == 3
+        a, b = operation[1], operation[2]
+        result = int(str(current).replace(a, b))
+    elif op == "bksp":
+        result = current // 10
+    else:
+        assert isinstance(operation[1], str)
+        result = int(str(current) + operation[1])
+
+    return result if result <= 9999 else current
 
 def solve(filepath: Path) -> int:
     with open(filepath, "r") as fh:
@@ -61,7 +63,7 @@ def solve(filepath: Path) -> int:
         for possible_buttons in product(*button_combinations):
             r = 0
             for b in possible_buttons:
-                r = apply(b, r)
+                r = apply(parse(b), r)
             results.add(r)
 
         print(f"After {presses} presses, I have {len(results)} results")
